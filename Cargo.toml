@@ -2,7 +2,7 @@
 name = "ki-fabric-protocol"
 version = "0.1.0"
 edition = "2021"
-description = "KI-Fabric Übertragungsprotokoll v1 (Frame-Header, PathSelector)"
+description = "AI fabric protocol v1 — frame header, path selection, wire framing (Rust reference library)"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
