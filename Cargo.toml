@@ -1,0 +1,11 @@
+[package]
+name = "ki-fabric-protocol"
+version = "0.1.0"
+edition = "2021"
+description = "KI-Fabric Übertragungsprotokoll v1 (Frame-Header, PathSelector)"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+crc32fast = "1.4"
+
+[dev-dependencies]
