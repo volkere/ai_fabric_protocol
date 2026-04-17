@@ -1,42 +1,42 @@
-# Compliance-Tests, Lasttests, Rollout
+# compliance-tests, lasttests, rollout
 
-## Automatisierte Tests (Rust)
+## automatisierte tests (rust)
 
 ```bash
 cd ki-fabric-protocol
 cargo test
 ```
 
-Abdeckung in diesem Crate:
+abdeckung in diesem crate:
 
-- Header: CRC, Version, `header_len`
-- HELLO / NEGOTIATE Roundtrip
-- Wire-Frame Länge vs. `payload_len`
-- PathSelector + `path_policy`-Konsistenz
-- Hysterese Überlast-Streak
-- Stream-Pfad-Wechsel-Limiter
-- Session `seq` / Idempotency-Cache
+- header: crc, version, `header_len`
+- hello / negotiate roundtrip
+- wire-frame länge vs. `payload_len`
+- pathselector + `path_policy`-konsistenz
+- hysterese überlast-streak
+- stream-pfad-wechsel-limiter
+- session `seq` / idempotency-cache
 
-## Golden Frames
+## golden frames
 
-- Erweiterbar unter `tests/golden/` (optional): gespeicherte Hex-Dumps von Referenz-Frames für Parser-Regression.
+- erweiterbar unter `tests/golden/` (optional): gespeicherte hex-dumps von referenz-frames für parser-regression.
 
-## Fuzzing (optional)
+## fuzzing (optional)
 
-- Ziel: `decode_frame` + `FrameHeaderV1::decode` mit zufälligen Bytes.
-- Tooling: `cargo fuzz` mit eigenem `fuzz_targets/` (nicht im Minimal-Crate enthalten — lokal hinzufügen).
+- ziel: `decode_frame` + `FrameHeaderV1::decode` mit zufälligen bytes.
+- tooling: `cargo fuzz` mit eigenem `fuzz_targets/` (nicht im minimal-crate enthalten — lokal hinzufügen).
 
-## Lasttests (Betrieb)
+## lasttests (betrieb)
 
-- Muster: kurze Prompt/Response, langer Token-Stream, Burst, Hybrid TB+Remote parallel.
-- Abbruch: p95/p99 aus SLO oder Retry-Sturm → Policy tunen.
+- muster: kurze prompt/response, langer token-stream, burst, hybrid tb+remote parallel.
+- abbruch: p95/p99 aus slo oder retry-sturm → policy tunen.
 
-## Rollout
+## rollout
 
-1. **Shadow-Mode:** Parser/Logger parallel, kein Traffic-Ownership.
-2. **Canary:** pro `workloadClass` schrittweise.
-3. **Feature-Flags:** Kompression, Batching, Stream-Priorität separat aktivieren.
+1. **shadow-mode:** parser/logger parallel, kein traffic-ownership.
+2. **canary:** pro `workloadClass` schrittweise.
+3. **feature-flags:** kompression, batching, stream-priorität separat aktivieren.
 
-## CI (GitHub Actions)
+## ci (github actions)
 
-- Workflow-Datei im Repo-Root: `.github/workflows/ki-fabric-protocol.yml` (nur bei Änderungen unter `ki-fabric-protocol/`).
+- workflow-datei im repo-root: `.github/workflows/ki-fabric-protocol.yml` (nur bei änderungen unter `ki-fabric-protocol/`).

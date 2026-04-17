@@ -1,19 +1,19 @@
-# Adapter-Architektur: exo und knut
+# adapter-architektur: exo und knut
 
-## Trennung
+## trennung
 
-| Schicht | Verantwortung |
+| schicht | verantwortung |
 |---------|----------------|
-| **Protokollkern** (dieses Crate) | Header, Wire-Framing, Semantik, PathSelector, Credits, Retry-Helfer |
-| **`FabricTransport`** | Bytes über TB-, UDS- oder TCP+TLS-Kanal senden/empfangen |
-| **`DualPathTransport`** | Wählt anhand `SelectedPath` die konkrete Instanz (`tb` vs. `remote`) |
+| **protokollkern** (dieses crate) | header, wire-framing, semantik, pathselector, credits, retry-helfer |
+| **`FabricTransport`** | bytes über tb-, uds- oder tcp+tls-kanal senden/empfangen |
+| **`DualPathTransport`** | wählt anhand `SelectedPath` die konkrete instanz (`tb` vs. `remote`) |
 
 ## exo vs. knut
 
-- Beide implementieren `FabricTransport` für ihre jeweiligen OS-/Laufzeit-APIs.
-- `TransportKind` dient Telemetrie und Debug (`ThunderboltLocal` | `UdsLocal` | `RemoteTcpTls`).
-- `RuntimeId::Exo` / `RuntimeId::Knut` sind nur Markierungen für Build-Varianten oder Logs.
+- beide implementieren `FabricTransport` für ihre jeweiligen os-/laufzeit-apis.
+- `TransportKind` dient telemetrie und debug (`ThunderboltLocal` | `UdsLocal` | `RemoteTcpTls`).
+- `RuntimeId::Exo` / `RuntimeId::Knut` sind nur markierungen für build-varianten oder logs.
 
-## FabricLinkManager (Plan §4.1)
+## fabriclinkmanager (plan §4.1)
 
-Gehört in die Integrationsschicht (nicht in diesem Crate): Port-/Peer-Mapping, Hotplug → stabile Peer-ID, dann Verbindungsaufbau mit mTLS und anschließendem HELLO/NEGOTIATE.
+gehört in die integrationsschicht (nicht in diesem crate): port-/peer-mapping, hotplug → stabile peer-id, dann verbindungsaufbau mit mtls und anschließendem hello/negotiate.

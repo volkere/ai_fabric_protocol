@@ -1,52 +1,52 @@
-# Grafana-Monitoring für KI-Fabric-Protokoll v1
+# grafana-monitoring für ki-fabric-protokoll v1
 
-Grafana visualisiert Daten aus **Datenquellen**. Für Protokoll- und Betriebsmetriken ist die übliche Kombination:
+grafana visualisiert daten aus **datenquellen**. für protokoll- und betriebsmetriken ist die übliche kombination:
 
-**Anwendung (exo/knut)** → **Metriken im Prometheus-Format** (`/metrics`) → **Prometheus** (scrapt periodisch) → **Grafana** (Datasource „Prometheus“, Dashboards & Alerts).
+**anwendung (exo/knut)** → **metriken im prometheus-format** (`/metrics`) → **prometheus** (scrapt periodisch) → **grafana** (datasource „prometheus“, dashboards & alerts).
 
-Logs (optional): **Loki** + Grafana; Traces: **Tempo** + Grafana — hier Fokus auf **Metriken**.
+logs (optional): **loki** + grafana; traces: **tempo** + grafana — hier fokus auf **metriken**.
 
 ---
 
-## 1) Was ihr instrumentieren solltet
+## 1) was ihr instrumentieren solltet
 
-Metriken werden **nach dem Dekodieren** von `FrameHeaderV1` / nach Policy-Entscheidungen gesetzt (nicht zwingend pro Raw-Byte).
+metriken werden **nach dem dekodieren** von `FrameHeaderV1` / nach policy-entscheidungen gesetzt (nicht zwingend pro raw-byte).
 
-### Zähler (Counters, monoton steigend)
+### zähler (counters, monoton steigend)
 
-| Metrik | Labels (Beispiel) | Bedeutung |
+| metrik | labels (beispiel) | bedeutung |
 |--------|-------------------|-----------|
-| `fabric_frames_total` | `msg_type`, `path` | Empfangene/verarbeitete Frames |
-| `fabric_bytes_total` | `direction`, `path` | Payload-Bytes send/recv |
-| `fabric_nack_total` | `error_code`, `path` | NACKs nach Fehlercode |
-| `fabric_path_switch_total` | `reason` | Pfadwechsel (`SelectionReason` / PATH_SWITCH) |
-| `fabric_retry_total` | `attempt`, `path` | Retries (gleicher Pfad vs. Wechsel) |
+| `fabric_frames_total` | `msg_type`, `path` | empfangene/verarbeitete frames |
+| `fabric_bytes_total` | `direction`, `path` | payload-bytes send/recv |
+| `fabric_nack_total` | `error_code`, `path` | nacks nach fehlercode |
+| `fabric_path_switch_total` | `reason` | pfadwechsel (`SelectionReason` / path_switch) |
+| `fabric_retry_total` | `attempt`, `path` | retries (gleicher pfad vs. wechsel) |
 
 `path`: `tb_local` | `remote_tcp` (entspricht `selectedPath`).
 
-### Gauges (Momentanwert)
+### gauges (momentanwert)
 
-| Metrik | Labels | Bedeutung |
+| metrik | labels | bedeutung |
 |--------|--------|-----------|
-| `fabric_credits_bytes` | `stream_id`, `peer` | Aktuelles Sende-Fenster (aus CREDIT_UPDATE) |
-| `fabric_inflight_streams` | `peer` | Aktive Streams |
-| `fabric_tb_p95_queue_delay_ms` | `peer` | TB-Metrik (Heartbeat/Agent) |
-| `fabric_remote_p99_rtt_ms` | `peer` | Remote-Metrik |
+| `fabric_credits_bytes` | `stream_id`, `peer` | aktuelles sende-fenster (aus credit_update) |
+| `fabric_inflight_streams` | `peer` | aktive streams |
+| `fabric_tb_p95_queue_delay_ms` | `peer` | tb-metrik (heartbeat/agent) |
+| `fabric_remote_p99_rtt_ms` | `peer` | remote-metrik |
 
-### Histogramme (Latenz)
+### histogramme (latenz)
 
-| Metrik | Buckets | Bedeutung |
+| metrik | buckets | bedeutung |
 |--------|---------|-----------|
-| `fabric_request_duration_seconds` | `le` | End-to-End pro Request/Stream (Workload-sinnvoll) |
-| `fabric_frame_process_seconds` | `msg_type` | Parser/Handler-Zeit (optional) |
+| `fabric_request_duration_seconds` | `le` | end-to-end pro request/stream (workload-sinnvoll) |
+| `fabric_frame_process_seconds` | `msg_type` | parser/handler-zeit (optional) |
 
-Histogramme ermöglichen in Grafana **Heatmaps** und **p95/p99** über `histogram_quantile`.
+histogramme ermöglichen in grafana **heatmaps** und **p95/p99** über `histogram_quantile`.
 
 ---
 
-## 2) Prometheus: Scrape-Konfiguration (Skizze)
+## 2) prometheus: scrape-konfiguration (skizze)
 
-Jeder Prozess, der das Protokoll spricht, exponiert z. B. `http://<host>:9090/metrics` (Port frei wählen).
+jeder prozess, der das protokoll spricht, exponiert z. b. `http://<host>:9090/metrics` (port frei wählen).
 
 ```yaml
 scrape_configs:
@@ -58,19 +58,19 @@ scrape_configs:
           - fabric-node-2:9090
 ```
 
-Bei Kubernetes: `PodMonitor` / `ServiceMonitor` (Operator) statt `static_configs`.
+bei kubernetes: `PodMonitor` / `ServiceMonitor` (operator) statt `static_configs`.
 
 ---
 
-## 3) Grafana: typische Panels
+## 3) grafana: typische panels
 
-1. **Zeitreihe:** `rate(fabric_frames_total[5m])` nach `msg_type`, `path`.
-2. **Stat / Gauge:** aktuelle `fabric_credits_bytes` (Backpressure sichtbar).
-3. **Tabelle:** Top `error_code` aus `rate(fabric_nack_total[1h])`.
-4. **Heatmap:** Latenz aus `fabric_request_duration_seconds_bucket`.
-5. **Zeitreihe:** `rate(fabric_path_switch_total[5m])` nach `reason` — Policy-Stabilität.
+1. **zeitreihe:** `rate(fabric_frames_total[5m])` nach `msg_type`, `path`.
+2. **stat / gauge:** aktuelle `fabric_credits_bytes` (backpressure sichtbar).
+3. **tabelle:** top `error_code` aus `rate(fabric_nack_total[1h])`.
+4. **heatmap:** latenz aus `fabric_request_duration_seconds_bucket`.
+5. **zeitreihe:** `rate(fabric_path_switch_total[5m])` nach `reason` — policy-stabilität.
 
-### Beispiel PromQL (p99 Latenz, 5-Min-Fenster)
+### beispiel promql (p99 latenz, 5-min-fenster)
 
 ```promql
 histogram_quantile(
@@ -79,7 +79,7 @@ histogram_quantile(
 )
 ```
 
-### Beispiel Alert (viele Pfadwechsel)
+### beispiel alert (viele pfadwechsel)
 
 ```yaml
 alert: FabricPathFlapping
@@ -91,30 +91,30 @@ annotations:
   summary: Hohe Pfadwechselrate im Fabric
 ```
 
-(Schwelle an eure Tick-Intervalle anpassen.)
+(schwelle an eure tick-intervalle anpassen.)
 
 ---
 
-## 4) Rust-Integration (exo/knut)
+## 4) rust-integration (exo/knut)
 
-- Beliebt: Crate **`prometheus`** mit `Registry` + `Encoder` für `/metrics`-HTTP-Handler, oder **`metrics`** + **`metrics-exporter-prometheus`**.
-- Zähler bei: erfolgreichem `decode_frame`, nach `select_path_with_reason`, bei `NACK`, bei Retry, bei `CreditWindow`-Update.
+- beliebt: crate **`prometheus`** mit `Registry` + `Encoder` für `/metrics`-http-handler, oder **`metrics`** + **`metrics-exporter-prometheus`**.
+- zähler bei: erfolgreichem `decode_frame`, nach `select_path_with_reason`, bei `NACK`, bei retry, bei `CreditWindow`-update.
 
-Die Referenz-Typen (`SelectionReason`, `ErrorCode`, `MsgType`) im Crate können als **Label-Werte** (stringifiziert) dienen — Kardinalität beachten: `stream_id` **nicht** als unbounded Label verwenden; eher aggregiert oder in Logs.
-
----
-
-## 5) Logs vs. Metriken
-
-- **Grafana Loki:** eine Zeile pro `PATH_SWITCH_NOTICE` mit `reason`, `stream_id`, `peer` — gut für Post-Mortem.
-- **Grafana:** Metriken für Trends und Alerts; Logs für Details.
+die referenz-typen (`SelectionReason`, `ErrorCode`, `MsgType`) im crate können als **label-werte** (stringifiziert) dienen — kardinalität beachten: `stream_id` **nicht** als unbounded label verwenden; eher aggregiert oder in logs.
 
 ---
 
-## 6) Checkliste
+## 5) logs vs. metriken
 
-- [ ] `/metrics` pro Node erreichbar (Firewall)
-- [ ] Prometheus scrape + Retention
-- [ ] Grafana Datasource + Ordner „KI-Fabric“
-- [ ] Dashboard importiert oder gebaut
-- [ ] Alerts an eure SLO-Schwellen (Plan: TB/Remote-Trigger) gekoppelt
+- **grafana loki:** eine zeile pro `PATH_SWITCH_NOTICE` mit `reason`, `stream_id`, `peer` — gut für post-mortem.
+- **grafana:** metriken für trends und alerts; logs für details.
+
+---
+
+## 6) checkliste
+
+- [ ] `/metrics` pro node erreichbar (firewall)
+- [ ] prometheus scrape + retention
+- [ ] grafana datasource + ordner „ki-fabric“
+- [ ] dashboard importiert oder gebaut
+- [ ] alerts an eure slo-schwellen (plan: tb/remote-trigger) gekoppelt

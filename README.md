@@ -1,69 +1,69 @@
-# AI fabric protocol
+# ai fabric protocol
 
-**Rust crate:** `ki-fabric-protocol` (package/import name; GitHub repo: [`ai_fabric_protocol`](https://github.com/volkere/ai_fabric_protocol)).
+**rust crate:** `ki-fabric-protocol` (package/import name; github repo: [`ai_fabric_protocol`](https://github.com/volkere/ai_fabric_protocol)).
 
-**Reference implementation (Rust)** of a **version 1 wire protocol** for a small **AI fabric** cluster: a **Thunderbolt 4/5 mesh** as the primary low-latency path, with **optional remote peers** over **TCP/TLS**. The design targets **exo** and **knut** runtimes sharing the same semantics while using **pluggable transports**.
+**reference implementation (rust)** of a **version 1 wire protocol** for a small **ai fabric** cluster: a **thunderbolt 4/5 mesh** as the primary low-latency path, with **optional remote peers** over **tcp/tls**. the design targets **exo** and **knut** runtimes sharing the same semantics while using **pluggable transports**.
 
-> **Repository:** [github.com/volkere/ai_fabric_protocol](https://github.com/volkere/ai_fabric_protocol)  
-> This crate is published from that repo; the human-readable design notes that inspired it may live alongside your internal planning docs.
-
----
-
-## Table of contents
-
-1. [Goals and non-goals](#goals-and-non-goals)  
-2. [What this crate provides](#what-this-crate-provides)  
-3. [Architecture](#architecture)  
-4. [Wire format (summary)](#wire-format-summary)  
-5. [Crate layout](#crate-layout)  
-6. [Quick start](#quick-start)  
-7. [Integration guide](#integration-guide)  
-8. [Security](#security)  
-9. [Observability (Grafana / Prometheus)](#observability-grafana--prometheus)  
-10. [Documentation in `docs/`](#documentation-in-docs)  
-11. [Compatibility and versioning](#compatibility-and-versioning)  
-12. [CI](#ci)  
-13. [License](#license)
+> **repository:** [github.com/volkere/ai_fabric_protocol](https://github.com/volkere/ai_fabric_protocol)  
+> this crate is published from that repo; the human-readable design notes that inspired it may live alongside your internal planning docs.
 
 ---
 
-## Goals and non-goals
+## table of contents
 
-### Goals (v1)
-
-- **Shared semantics** for exo and knut: same header, message types, and path-selection rules.
-- **Low latency / high throughput** on the TB path; **robustness** on the remote path.
-- **Hybrid routing**: `workloadClass` drives defaults; health + **hysteresis** drive failovers.
-- **At-least-once** delivery with **idempotency keys** and **per-stream sequence** windows.
-- **Credit-based** flow-control primitives and **path-aware retry** helpers.
-- **Operational clarity**: explicit path decisions (`SelectionReason`) for telemetry and audits.
-
-### Non-goals (v1)
-
-- No global **exactly-once** guarantee across the whole fabric.
-- No automatic dynamic **re-sharding** policy.
-- No built-in **TLS stack** or **Thunderbolt driver** — those belong in your integration layer.
-- No full **LINK_PROBE** payload or **compression/crypto** implementations — only hooks and docs.
+1. [goals and non-goals](#goals-and-non-goals)  
+2. [what this crate provides](#what-this-crate-provides)  
+3. [architecture](#architecture)  
+4. [wire format (summary)](#wire-format-summary)  
+5. [crate layout](#crate-layout)  
+6. [quick start](#quick-start)  
+7. [integration guide](#integration-guide)  
+8. [security](#security)  
+9. [observability (grafana / prometheus)](#observability-grafana--prometheus)  
+10. [documentation in `docs/`](#documentation-in-docs)  
+11. [compatibility and versioning](#compatibility-and-versioning)  
+12. [ci](#ci)  
+13. [license](#license)
 
 ---
 
-## What this crate provides
+## goals and non-goals
 
-| Layer | Responsibility |
+### goals (v1)
+
+- **shared semantics** for exo and knut: same header, message types, and path-selection rules.
+- **low latency / high throughput** on the tb path; **robustness** on the remote path.
+- **hybrid routing**: `workloadClass` drives defaults; health + **hysteresis** drive failovers.
+- **at-least-once** delivery with **idempotency keys** and **per-stream sequence** windows.
+- **credit-based** flow-control primitives and **path-aware retry** helpers.
+- **operational clarity**: explicit path decisions (`SelectionReason`) for telemetry and audits.
+
+### non-goals (v1)
+
+- no global **exactly-once** guarantee across the whole fabric.
+- no automatic dynamic **re-sharding** policy.
+- no built-in **tls stack** or **thunderbolt driver** — those belong in your integration layer.
+- no full **link_probe** payload or **compression/crypto** implementations — only hooks and docs.
+
+---
+
+## what this crate provides
+
+| layer | responsibility |
 |--------|----------------|
-| **Constants** | `MsgType`, `WorkloadClass`, `SelectedPath`, `PeerClass`, `ErrorCode`, header flags |
-| **Frame** | Fixed **32-byte LE header** with **CRC32** over the first 28 bytes; minimal **HELLO**, **NEGOTIATE**, **SEND** idempotency prefix |
-| **Wire** | **Length-prefixed** frames: `u32 total_len` + header + payload, with consistency checks |
-| **Path selection** | `select_path` + hysteresis from window metrics; `select_path_with_reason` for observability |
-| **Flow control** | `CreditWindow` encoding; adaptive batching heuristic |
-| **Reliability** | `InboundStreamState` (`seq > last_acked`); `IdempotencyCache`; `PathAwareRetry` |
-| **Adapters** | `FabricTransport` trait + `DualPathTransport` multiplexer |
-| **Security** | `SecurityChecklist` for production gates (mTLS, binding, replay window, etc.) |
-| **Semantics** | `SessionPhase` handshake sketch; `feature_bits` for capability flags |
+| **constants** | `MsgType`, `WorkloadClass`, `SelectedPath`, `PeerClass`, `ErrorCode`, header flags |
+| **frame** | fixed **32-byte le header** with **crc32** over the first 28 bytes; minimal **hello**, **negotiate**, **send** idempotency prefix |
+| **wire** | **length-prefixed** frames: `u32 total_len` + header + payload, with consistency checks |
+| **path selection** | `select_path` + hysteresis from window metrics; `select_path_with_reason` for observability |
+| **flow control** | `CreditWindow` encoding; adaptive batching heuristic |
+| **reliability** | `InboundStreamState` (`seq > last_acked`); `IdempotencyCache`; `PathAwareRetry` |
+| **adapters** | `FabricTransport` trait + `DualPathTransport` multiplexer |
+| **security** | `SecurityChecklist` for production gates (mtls, binding, replay window, etc.) |
+| **semantics** | `SessionPhase` handshake sketch; `feature_bits` for capability flags |
 
 ---
 
-## Architecture
+## architecture
 
 ```text
                     ┌─────────────────────────────────────┐
@@ -82,47 +82,47 @@
       (FabricTransport)     (optional)          (FabricTransport)
 ```
 
-**Path selection** chooses between `tbLocal` and `remoteTcp` based on `WorkloadClass`, link availability, overload/unstable signals, and hysteresis (see `path_selector` and `path_policy`).
+**path selection** chooses between `tbLocal` and `remoteTcp` based on `WorkloadClass`, link availability, overload/unstable signals, and hysteresis (see `path_selector` and `path_policy`).
 
 ---
 
-## Wire format (summary)
+## wire format (summary)
 
-1. **Prefix:** `total_len: u32` (little-endian) = `32 + payload_len`.
-2. **Header:** 32 bytes — see `FrameHeaderV1` in `src/frame.rs` (fields: `version`, `msgType`, `flags`, `streamId`, `seq`, `ackSeq`, `workloadClass`, `selectedPath`, `errorCode`, `payloadLen`, `headerCrc32`, …).
-3. **Payload:** `payload_len` bytes; interpretation depends on `msgType`.
+1. **prefix:** `total_len: u32` (little-endian) = `32 + payload_len`.
+2. **header:** 32 bytes — see `FrameHeaderV1` in `src/frame.rs` (fields: `version`, `msgType`, `flags`, `streamId`, `seq`, `ackSeq`, `workloadClass`, `selectedPath`, `errorCode`, `payloadLen`, `headerCrc32`, …).
+3. **payload:** `payload_len` bytes; interpretation depends on `msgType`.
 
-`encode_frame` / `decode_frame` enforce agreement between `total_len` and `header.payload_len`. See **`docs/03_WIRE_FORMAT_AND_COMPAT.md`** for compatibility rules.
+`encode_frame` / `decode_frame` enforce agreement between `total_len` and `header.payload_len`. see **`docs/03_WIRE_FORMAT_AND_COMPAT.md`** for compatibility rules.
 
 ---
 
-## Crate layout
+## crate layout
 
-| Module | Description |
+| module | description |
 |--------|-------------|
-| `constants` | Wire enums and flag bits |
-| `frame` | Header and small structured payloads |
-| `wire` | Framing envelope |
-| `path_selector` | Core routing + hysteresis state machine |
+| `constants` | wire enums and flag bits |
+| `frame` | header and small structured payloads |
+| `wire` | framing envelope |
+| `path_selector` | core routing + hysteresis state machine |
 | `path_policy` | `SelectionReason` and `select_path_with_reason` |
-| `flow_control` | Credits + adaptive batch sizing helper |
-| `retry` | Retry attempt ordering vs. path |
-| `session` | Ack progression + idempotency cache |
-| `adapter` | Transport abstraction |
-| `security` | Production checklist struct |
-| `semantic` | Handshake phase helper + feature bits |
+| `flow_control` | credits + adaptive batch sizing helper |
+| `retry` | retry attempt ordering vs. path |
+| `session` | ack progression + idempotency cache |
+| `adapter` | transport abstraction |
+| `security` | production checklist struct |
+| `semantic` | handshake phase helper + feature bits |
 
-Public re-exports are listed in **`src/lib.rs`**.
+public re-exports are listed in **`src/lib.rs`**.
 
 ---
 
-## Quick start
+## quick start
 
-### Requirements
+### requirements
 
-- [Rust](https://rustup.rs/) (stable), `cargo`.
+- [rust](https://rustup.rs/) (stable), `cargo`.
 
-### Clone and test
+### clone and test
 
 ```bash
 git clone https://github.com/volkere/ai_fabric_protocol.git
@@ -130,16 +130,16 @@ cd ai_fabric_protocol
 cargo test
 ```
 
-### Use as a dependency
+### use as a dependency
 
-In your `Cargo.toml` (path, git, or crates.io once published):
+in your `Cargo.toml` (path, git, or crates.io once published):
 
 ```toml
 [dependencies]
 ki-fabric-protocol = { git = "https://github.com/volkere/ai_fabric_protocol.git", branch = "main" }
 ```
 
-Example (conceptual):
+example (conceptual):
 
 ```rust
 use ki_fabric_protocol::{
@@ -154,84 +154,84 @@ let (header, payload) = decode_frame(&buffer, DEFAULT_MAX_TOTAL_FRAME)?;
 
 ---
 
-## Integration guide
+## integration guide
 
-1. **Establish transport**  
-   Implement `FabricTransport` for TB and for remote TCP+TLS (your OS APIs, `tokio`, etc.).
+1. **establish transport**  
+   implement `FabricTransport` for tb and for remote tcp+tls (your os apis, `tokio`, etc.).
 
-2. **TLS / identity**  
-   Terminate **mTLS** (or equivalent) *before* or *alongside* frame decoding. Map the authenticated peer to your internal **peer id** used in `HELLO`.
+2. **tls / identity**  
+   terminate **mtls** (or equivalent) *before* or *alongside* frame decoding. map the authenticated peer to your internal **peer id** used in `HELLO`.
 
-3. **Handshake**  
-   Drive `SessionPhase` (or your own state machine): `HELLO` → `NEGOTIATE` → optional `LINK_PROBE` → data plane.
+3. **handshake**  
+   drive `SessionPhase` (or your own state machine): `HELLO` → `NEGOTIATE` → optional `LINK_PROBE` → data plane.
 
-4. **Per-path flow control**  
-   Maintain separate **credit windows** for TB vs. remote so a slow remote link does not throttle the TB queue (see plan and `flow_control`).
+4. **per-path flow control**  
+   maintain separate **credit windows** for tb vs. remote so a slow remote link does not throttle the tb queue (see plan and `flow_control`).
 
-5. **Routing**  
-   Feed measured metrics into `HysteresisState::tick`, build `EffectivePaths`, then call `select_path` or `select_path_with_reason` and set `header.selected_path` + emit **`PATH_SWITCH_NOTICE`** when the path changes.
+5. **routing**  
+   feed measured metrics into `HysteresisState::tick`, build `EffectivePaths`, then call `select_path` or `select_path_with_reason` and set `header.selected_path` + emit **`PATH_SWITCH_NOTICE`** when the path changes.
 
-6. **Retries**  
-   Use `PathAwareRetry` + `path_for_retry` to match the intended **same-path then alternate-path** retry policy.
-
----
-
-## Security
-
-The protocol bytes alone **do not authenticate** peers. Production deployments should enforce:
-
-- **mTLS** (or strong token-based mutual auth on every connection).
-- **Peer identity binding** (certificate / device identity), especially on direct-cable topologies.
-- **Replay protection** using `seq` / nonces as described in your deployment spec.
-- **Rate limits** and **authorization** per model / tenant.
-
-Use `SecurityChecklist::production_ready()` as a **reminder gate** in your startup or config validation.
+6. **retries**  
+   use `PathAwareRetry` + `path_for_retry` to match the intended **same-path then alternate-path** retry policy.
 
 ---
 
-## Observability (Grafana / Prometheus)
+## security
 
-Expose **Prometheus metrics** from your binary (counters by `msg_type`, `path`, `error_code`; histograms for latency; gauges for credits). Grafana then uses Prometheus as a datasource.
+the protocol bytes alone **do not authenticate** peers. production deployments should enforce:
 
-A concrete metric catalog and example PromQL live in **`docs/06_GRAFANA_PROMETHEUS.md`**.
+- **mtls** (or strong token-based mutual auth on every connection).
+- **peer identity binding** (certificate / device identity), especially on direct-cable topologies.
+- **replay protection** using `seq` / nonces as described in your deployment spec.
+- **rate limits** and **authorization** per model / tenant.
+
+use `SecurityChecklist::production_ready()` as a **reminder gate** in your startup or config validation.
 
 ---
 
-## Documentation in `docs/`
+## observability (grafana / prometheus)
 
-| File | Topic |
+expose **prometheus metrics** from your binary (counters by `msg_type`, `path`, `error_code`; histograms for latency; gauges for credits). grafana then uses prometheus as a datasource.
+
+a concrete metric catalog and example promql live in **`docs/06_GRAFANA_PROMETHEUS.md`**.
+
+---
+
+## documentation in `docs/`
+
+| file | topic |
 |------|--------|
-| `01_SLO_AND_SCOPE.md` | SLOs, TB vs. remote, v1 non-goals |
-| `02_PROTOCOL_SEMANTICS.md` | Message classes, handshake, delivery model |
-| `03_WIRE_FORMAT_AND_COMPAT.md` | Framing, forward compatibility |
-| `04_ADAPTERS_EXO_KNUT.md` | Adapter responsibilities, `FabricLinkManager` notes |
-| `05_TEST_COMPLIANCE_AND_ROLLOUT.md` | Tests, fuzzing notes, shadow / canary rollout |
-| `06_GRAFANA_PROMETHEUS.md` | Grafana + Prometheus monitoring |
+| `01_SLO_AND_SCOPE.md` | slos, tb vs. remote, v1 non-goals |
+| `02_PROTOCOL_SEMANTICS.md` | message classes, handshake, delivery model |
+| `03_WIRE_FORMAT_AND_COMPAT.md` | framing, forward compatibility |
+| `04_ADAPTERS_EXO_KNUT.md` | adapter responsibilities, `FabricLinkManager` notes |
+| `05_TEST_COMPLIANCE_AND_ROLLOUT.md` | tests, fuzzing notes, shadow / canary rollout |
+| `06_GRAFANA_PROMETHEUS.md` | grafana + prometheus monitoring |
 
-*(Some design docs may be written in German; the README and API are English-oriented for wider reuse.)*
+*(some design docs may be written in german; the readme and api are english-oriented for wider reuse.)*
 
 ---
 
-## Compatibility and versioning
+## compatibility and versioning
 
 - **`FrameHeaderV1.version`**: must be `1` for this crate’s encoder/decoder.
-- **Unknown `msgType`:** receivers should `NACK` with `ERR_UNSUPPORTED_FEATURE` or drop per policy.
-- **Field growth:** prefer new message types or TLV-style payload extensions; keep the 32-byte header stable for v1 parsers.
+- **unknown `msgType`:** receivers should `NACK` with `ERR_UNSUPPORTED_FEATURE` or drop per policy.
+- **field growth:** prefer new message types or tlv-style payload extensions; keep the 32-byte header stable for v1 parsers.
 
 ---
 
-## CI
+## ci
 
-GitHub Actions runs `cargo test --all-targets` on push and pull requests to **`main`** and **`master`**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-
----
-
-## License
-
-Dual-licensed under **MIT OR Apache-2.0**, at your option, as stated in `Cargo.toml` (`SPDX-License-Identifier: MIT OR Apache-2.0`). Full license texts: [MIT](https://opensource.org/licenses/MIT) · [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+github actions runs `cargo test --all-targets` on push and pull requests to **`main`** and **`master`**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ---
 
-## Contributing
+## license
 
-Issues and pull requests are welcome against [volkere/ai_fabric_protocol](https://github.com/volkere/ai_fabric_protocol). Please run `cargo test` before submitting changes.
+dual-licensed under **mit or apache-2.0**, at your option, as stated in `Cargo.toml` (`SPDX-License-Identifier: MIT OR Apache-2.0`). full license texts: [mit](https://opensource.org/licenses/mit) · [apache-2.0](https://www.apache.org/licenses/license-2.0).
+
+---
+
+## contributing
+
+issues and pull requests are welcome against [volkere/ai_fabric_protocol](https://github.com/volkere/ai_fabric_protocol). please run `cargo test` before submitting changes.

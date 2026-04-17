@@ -1,43 +1,43 @@
-# SLOs und v1-Nicht-Ziele (exo + knut)
+# slos und v1-nicht-ziele (exo + knut)
 
-## Topologie-Annahme
+## topologie-annahme
 
-- Primär: **Thunderbolt-4/5-Mesh** (3–8 Nodes), statisches Peer-Set.
-- Ergänzend: **Remote-Nodes** über **TCP+TLS** (v1).
+- primär: **thunderbolt-4/5-mesh** (3–8 nodes), statisches peer-set.
+- ergänzend: **remote-nodes** über **tcp+tls** (v1).
 
-## SLO-Ziele (Startwerte, zu messen und zu tunen)
+## slo-ziele (startwerte, zu messen und zu tunen)
 
-### TB-Lokalpfad (`tbLocal`)
+### tb-lokalpfad (`tbLocal`)
 
-| Metrik | Ziel (v1-Entwurf) |
+| metrik | ziel (v1-entwurf) |
 |--------|-------------------|
-| p50 Einweg-Latenz Control | &lt; 0,5 ms (pro Hop, Zielgröße) |
-| p95 Latenz interaktive Nachricht | &lt; 2 ms Queue-Delay-Schwelle für Überlast-Erkennung |
-| Jitter (p99) | niedrig; Ausreißer triggern Pfadwechsel-Policy |
-| Durchsatz Data-Plane | maximal Hardware/OS nahe Zero-Copy |
-| Verfügbarkeit | Hotplug/Flap: kontrollierter Failover, kein Retry-Sturm |
+| p50 einweg-latenz control | &lt; 0,5 ms (pro hop, zielgröße) |
+| p95 latenz interaktive nachricht | &lt; 2 ms queue-delay-schwelle für überlast-erkennung |
+| jitter (p99) | niedrig; ausreißer triggern pfadwechsel-policy |
+| durchsatz data-plane | maximal hardware/os nahe zero-copy |
+| verfügbarkeit | hotplug/flap: kontrollierter failover, kein retry-sturm |
 
-### Remote-Pfad (`remoteTcp`)
+### remote-pfad (`remoteTcp`)
 
-| Metrik | Ziel (v1-Entwurf) |
+| metrik | ziel (v1-entwurf) |
 |--------|-------------------|
-| p99 RTT | Degradation wenn **&gt; 40 ms** (Policy) |
-| Retransmit-Anteil | Degradation wenn **&gt; 2 %** |
-| Tail-Latenz | bewusst lockerer als TB; Priorität **Robustheit** |
+| p99 rtt | degradation wenn **&gt; 40 ms** (policy) |
+| retransmit-anteil | degradation wenn **&gt; 2 %** |
+| tail-latenz | bewusst lockerer als tb; priorität **robustheit** |
 
-### Gemeinsam
+### gemeinsam
 
-- Fehlerrate: nach Retry-Budget `ERR_TIMEOUT` / `ERR_PATH_UNAVAILABLE` statt undefiniertem Zustand.
-- Protokoll: **at-least-once** + **Idempotency-Key** auf SEND.
+- fehlerrate: nach retry-budget `ERR_TIMEOUT` / `ERR_PATH_UNAVAILABLE` statt undefiniertem zustand.
+- protokoll: **at-least-once** + **idempotency-key** auf send.
 
-## v1-Nicht-Ziele
+## v1-nicht-ziele
 
-- Kein globales **Exactly-once** über das gesamte Fabric.
-- Keine automatische **dynamische Re-Sharding**-Politik in v1.
-- Kein vollständiges **WAN-Mesh** als Kernannahme.
-- Keine normative Festlegung des konkreten TB-Treibers (exo/knut-spezifisch im Adapter).
+- kein globales **exactly-once** über das gesamte fabric.
+- keine automatische **dynamische re-sharding**-politik in v1.
+- kein vollständiges **wan-mesh** als kernannahme.
+- keine normative festlegung des konkreten tb-treibers (exo/knut-spezifisch im adapter).
 
-## Plattform-Split
+## plattform-split
 
-- **Semantik und Wire:** identisch für exo und knut.
-- **Transport:** `TransportAdapter`-Implementierung pro Laufzeit (siehe `docs/04_ADAPTERS_EXO_KNUT.md`).
+- **semantik und wire:** identisch für exo und knut.
+- **transport:** `TransportAdapter`-implementierung pro laufzeit (siehe `docs/04_ADAPTERS_EXO_KNUT.md`).

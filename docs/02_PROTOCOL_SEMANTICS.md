@@ -1,33 +1,33 @@
-# Protokollsemantik v1 (transportagnostisch)
+# protokollsemantik v1 (transportagnostisch)
 
-## Nachrichtenklassen
+## nachrichtenklassen
 
-1. **Control Plane:** `HELLO`, `NEGOTIATE`, `LINK_PROBE`, `HEARTBEAT`, `CANCEL`, `PATH_HINT`, `PATH_SWITCH_NOTICE`
-2. **Data Plane:** `SEND`, `SEND_PART`
-3. **Zuverlässigkeit:** `ACK`, `NACK`, `CREDIT_UPDATE`
+1. **control plane:** `HELLO`, `NEGOTIATE`, `LINK_PROBE`, `HEARTBEAT`, `CANCEL`, `PATH_HINT`, `PATH_SWITCH_NOTICE`
+2. **data plane:** `SEND`, `SEND_PART`
+3. **zuverlässigkeit:** `ACK`, `NACK`, `CREDIT_UPDATE`
 
-## Capability-Negotiation (NEGOTIATE)
+## capability-negotiation (negotiate)
 
-- `peerClass`: `tbOnly` | `remoteOnly` | `hybrid` — muss zwischen Peers **kompatibel** sein (siehe `PeerClass::compatible_with`).
-- Kompression, Max-Frame-Größe, optionale Features: in `NegotiatePayload` / Erweiterungen für v2.
+- `peerClass`: `tbOnly` | `remoteOnly` | `hybrid` — muss zwischen peers **kompatibel** sein (siehe `PeerClass::compatible_with`).
+- kompression, max-frame-größe, optionale features: in `NegotiatePayload` / erweiterungen für v2.
 
-## Delivery
+## delivery
 
-- **At-least-once**; Duplikate über `seq` pro `stream_id` und **Idempotency-Key** im SEND-Payload erkennbar.
-- Empfänger: nur `seq > last_acked` akzeptieren (Resume).
+- **at-least-once**; duplikate über `seq` pro `stream_id` und **idempotency-key** im send-payload erkennbar.
+- empfänger: nur `seq > last_acked` akzeptieren (resume).
 
-## PathSelector (Kurz)
+## pathselector (kurz)
 
-- `workloadClass` steuert Default-Pfad (`interactive`/`streaming` → TB; `batch`/`replication` → Remote).
-- Effektiver Pfad hängt von TB/Remote-Gesundheit + Hysterese ab.
-- Jeder dokumentierte Pfadwechsel: `PATH_SWITCH_NOTICE` + optional `selection_reason` im Metadaten-Layer.
-- Implementierung: `path_selector::select_path` und `path_policy::select_path_with_reason` (Telemetrie-Enum `SelectionReason`) im Crate.
+- `workloadClass` steuert default-pfad (`interactive`/`streaming` → tb; `batch`/`replication` → remote).
+- effektiver pfad hängt von tb/remote-gesundheit + hysterese ab.
+- jeder dokumentierte pfadwechsel: `PATH_SWITCH_NOTICE` + optional `selection_reason` im metadaten-layer.
+- implementierung: `path_selector::select_path` und `path_policy::select_path_with_reason` (telemetrie-enum `SelectionReason`) im crate.
 
-## Reihenfolge (Handshake)
+## reihenfolge (handshake)
 
-1. Transport aufbauen (TLS/mTLS — Betriebskonfiguration).
-2. `HELLO` / Antwort.
+1. transport aufbauen (tls/mtls — betriebskonfiguration).
+2. `HELLO` / antwort.
 3. `NEGOTIATE` — einigter `max_frame`, `peer_class`.
-4. Optional `LINK_PROBE` pro physischem Pfad.
-5. `CREDIT_UPDATE` periodisch / bei Bedarf.
-6. `SEND`/`ACK`/`NACK` im Betrieb.
+4. optional `LINK_PROBE` pro physischem pfad.
+5. `CREDIT_UPDATE` periodisch / bei bedarf.
+6. `SEND`/`ACK`/`NACK` im betrieb.

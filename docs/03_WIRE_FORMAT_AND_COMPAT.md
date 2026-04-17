@@ -1,21 +1,21 @@
-# Wire-Format und Kompatibilität v1
+# wire-format und kompatibilität v1
 
-## Länge-präfixiertes Framing (`wire`-Modul)
+## länge-präfixiertes framing (`wire`-modul)
 
-Auf dem Byte-Strom (nach TLS, falls genutzt):
+auf dem byte-strom (nach tls, falls genutzt):
 
-1. **u32 LE `total_len`**: Gesamtlänge **eines** logischen Frames = `32 + payload_len` (Header + Payload).
-2. **32 Byte** `FrameHeaderV1` (Little Endian, CRC32 über die ersten 28 Bytes des Headers).
-3. **`payload_len` Bytes** Nutzlast (kann 0 sein).
+1. **u32 le `total_len`**: gesamtlänge **eines** logischen frames = `32 + payload_len` (header + payload).
+2. **32 byte** `FrameHeaderV1` (little endian, crc32 über die ersten 28 bytes des headers).
+3. **`payload_len` bytes** nutzlast (kann 0 sein).
 
 `total_len` muss mit `header.payload_len` + `FRAME_HEADER_SIZE` übereinstimmen, sonst `WireError::LengthMismatch`.
 
-## Kompatibilität v1 → v2
+## kompatibilität v1 → v2
 
-- **Unbekannte `msgType`:** Empfänger antwortet mit `ERR_UNSUPPORTED_FEATURE` oder verwirft stille — Betrieb entscheidet; Referenz: strikter Modus = NACK.
-- **Felder erweitern:** nur über neue `msgType` oder TLV-Payload nach dem festen Präfix; Header-Version `version != 1` → `ERR_UNSUPPORTED_VERSION`.
-- **`reserved`:** muss 0 sein in v1 (Empfänger kann non-zero als v2-Hinweis akzeptieren, sobald spezifiziert).
+- **unbekannte `msgType`:** empfänger antwortet mit `ERR_UNSUPPORTED_FEATURE` oder verwirft stille — betrieb entscheidet; referenz: strikter modus = nack.
+- **felder erweitern:** nur über neue `msgType` oder tlv-payload nach dem festen präfix; header-version `version != 1` → `ERR_UNSUPPORTED_VERSION`.
+- **`reserved`:** muss 0 sein in v1 (empfänger kann non-zero als v2-hinweis akzeptieren, sobald spezifiziert).
 
-## Maximalgröße
+## maximalgröße
 
-Nach `NEGOTIATE.max_frame` darf `total_len` diese Obergrenze nicht überschreiten (Decoder-Prüfung).
+nach `NEGOTIATE.max_frame` darf `total_len` diese obergrenze nicht überschreiten (decoder-prüfung).
