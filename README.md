@@ -2,6 +2,8 @@
 
 **rust crate:** `ki-fabric-protocol` (package/import name; github repo: [`ai_fabric_protocol`](https://github.com/volkere/ai_fabric_protocol)).
 
+*typography: in this readme and in `docs/*.md`, running text is lowercase outside fenced code blocks and outside `` `inline code` ``; rust source and `cargo.toml` use normal conventions.*
+
 **reference implementation (rust)** of a **version 1 wire protocol** for a small **ai fabric** cluster: a **thunderbolt 4/5 mesh** as the primary low-latency path, with **optional remote peers** over **tcp/tls**. the design targets **exo** and **knut** runtimes sharing the same semantics while using **pluggable transports**.
 
 > **repository:** [github.com/volkere/ai_fabric_protocol](https://github.com/volkere/ai_fabric_protocol)  
