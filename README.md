@@ -1,12 +1,12 @@
 # ai fabric protocol
 
-**rust crate:** `ki-fabric-protocol` (package/import name; github repo: [`ai_fabric_protocol`](https://github.com/volkere/ai_fabric_protocol)).
+rust crate: `ki-fabric-protocol` (package/import name; github repo: [`ai_fabric_protocol`](https://github.com/volkere/ai_fabric_protocol)).
 
-*typography: in this readme and in `docs/*.md`, running text is lowercase outside fenced code blocks and outside `` `inline code` ``; rust source and `cargo.toml` use normal conventions.*
+typography: in this readme and in `docs/*.md`, running text is lowercase outside fenced code blocks and outside `` `inline code` ``; rust source and `cargo.toml` use normal conventions.
 
-**reference implementation (rust)** of a **version 1 wire protocol** for a small **ai fabric** cluster: a **thunderbolt 4/5 mesh** as the primary low-latency path, with **optional remote peers** over **tcp/tls**. the design targets **exo** and **knut** runtimes sharing the same semantics while using **pluggable transports**.
+reference implementation (rust) of a version 1 wire protocol for a small ai fabric cluster: a thunderbolt 4/5 mesh as the primary low-latency path, with optional remote peers over tcp/tls. the design targets exo and knut runtimes sharing the same semantics while using pluggable transports.
 
-> **repository:** [github.com/volkere/ai_fabric_protocol](https://github.com/volkere/ai_fabric_protocol)  
+> repository: [github.com/volkere/ai_fabric_protocol](https://github.com/volkere/ai_fabric_protocol)  
 > this crate is published from that repo; the human-readable design notes that inspired it may live alongside your internal planning docs.
 
 ---
@@ -33,19 +33,19 @@
 
 ### goals (v1)
 
-- **shared semantics** for exo and knut: same header, message types, and path-selection rules.
-- **low latency / high throughput** on the tb path; **robustness** on the remote path.
-- **hybrid routing**: `workloadClass` drives defaults; health + **hysteresis** drive failovers.
-- **at-least-once** delivery with **idempotency keys** and **per-stream sequence** windows.
-- **credit-based** flow-control primitives and **path-aware retry** helpers.
-- **operational clarity**: explicit path decisions (`SelectionReason`) for telemetry and audits.
+- shared semantics for exo and knut: same header, message types, and path-selection rules.
+- low latency / high throughput on the tb path; robustness on the remote path.
+- hybrid routing: `workloadClass` drives defaults; health + hysteresis drive failovers.
+- at-least-once delivery with idempotency keys and per-stream sequence windows.
+- credit-based flow-control primitives and path-aware retry helpers.
+- operational clarity: explicit path decisions (`SelectionReason`) for telemetry and audits.
 
 ### non-goals (v1)
 
-- no global **exactly-once** guarantee across the whole fabric.
-- no automatic dynamic **re-sharding** policy.
-- no built-in **tls stack** or **thunderbolt driver** — those belong in your integration layer.
-- no full **link_probe** payload or **compression/crypto** implementations — only hooks and docs.
+- no global exactly-once guarantee across the whole fabric.
+- no automatic dynamic re-sharding policy.
+- no built-in tls stack or thunderbolt driver — those belong in your integration layer.
+- no full link_probe payload or compression/crypto implementations — only hooks and docs.
 
 ---
 
@@ -53,15 +53,15 @@
 
 | layer | responsibility |
 |--------|----------------|
-| **constants** | `MsgType`, `WorkloadClass`, `SelectedPath`, `PeerClass`, `ErrorCode`, header flags |
-| **frame** | fixed **32-byte le header** with **crc32** over the first 28 bytes; minimal **hello**, **negotiate**, **send** idempotency prefix |
-| **wire** | **length-prefixed** frames: `u32 total_len` + header + payload, with consistency checks |
-| **path selection** | `select_path` + hysteresis from window metrics; `select_path_with_reason` for observability |
-| **flow control** | `CreditWindow` encoding; adaptive batching heuristic |
-| **reliability** | `InboundStreamState` (`seq > last_acked`); `IdempotencyCache`; `PathAwareRetry` |
-| **adapters** | `FabricTransport` trait + `DualPathTransport` multiplexer |
-| **security** | `SecurityChecklist` for production gates (mtls, binding, replay window, etc.) |
-| **semantics** | `SessionPhase` handshake sketch; `feature_bits` for capability flags |
+| constants | `MsgType`, `WorkloadClass`, `SelectedPath`, `PeerClass`, `ErrorCode`, header flags |
+| frame | fixed 32-byte le header with crc32 over the first 28 bytes; minimal hello, negotiate, send idempotency prefix |
+| wire | length-prefixed frames: `u32 total_len` + header + payload, with consistency checks |
+| path selection | `select_path` + hysteresis from window metrics; `select_path_with_reason` for observability |
+| flow control | `CreditWindow` encoding; adaptive batching heuristic |
+| reliability | `InboundStreamState` (`seq > last_acked`); `IdempotencyCache`; `PathAwareRetry` |
+| adapters | `FabricTransport` trait + `DualPathTransport` multiplexer |
+| security | `SecurityChecklist` for production gates (mtls, binding, replay window, etc.) |
+| semantics | `SessionPhase` handshake sketch; `feature_bits` for capability flags |
 
 ---
 
@@ -84,17 +84,17 @@
       (FabricTransport)     (optional)          (FabricTransport)
 ```
 
-**path selection** chooses between `tbLocal` and `remoteTcp` based on `WorkloadClass`, link availability, overload/unstable signals, and hysteresis (see `path_selector` and `path_policy`).
+path selection chooses between `tbLocal` and `remoteTcp` based on `WorkloadClass`, link availability, overload/unstable signals, and hysteresis (see `path_selector` and `path_policy`).
 
 ---
 
 ## wire format (summary)
 
-1. **prefix:** `total_len: u32` (little-endian) = `32 + payload_len`.
-2. **header:** 32 bytes — see `FrameHeaderV1` in `src/frame.rs` (fields: `version`, `msgType`, `flags`, `streamId`, `seq`, `ackSeq`, `workloadClass`, `selectedPath`, `errorCode`, `payloadLen`, `headerCrc32`, …).
-3. **payload:** `payload_len` bytes; interpretation depends on `msgType`.
+1. prefix: `total_len: u32` (little-endian) = `32 + payload_len`.
+2. header: 32 bytes — see `FrameHeaderV1` in `src/frame.rs` (fields: `version`, `msgType`, `flags`, `streamId`, `seq`, `ackSeq`, `workloadClass`, `selectedPath`, `errorCode`, `payloadLen`, `headerCrc32`, …).
+3. payload: `payload_len` bytes; interpretation depends on `msgType`.
 
-`encode_frame` / `decode_frame` enforce agreement between `total_len` and `header.payload_len`. see **`docs/03_WIRE_FORMAT_AND_COMPAT.md`** for compatibility rules.
+`encode_frame` / `decode_frame` enforce agreement between `total_len` and `header.payload_len`. see `docs/03_WIRE_FORMAT_AND_COMPAT.md` for compatibility rules.
 
 ---
 
@@ -114,7 +114,7 @@
 | `security` | production checklist struct |
 | `semantic` | handshake phase helper + feature bits |
 
-public re-exports are listed in **`src/lib.rs`**.
+public re-exports are listed in `src/lib.rs`.
 
 ---
 
@@ -158,44 +158,44 @@ let (header, payload) = decode_frame(&buffer, DEFAULT_MAX_TOTAL_FRAME)?;
 
 ## integration guide
 
-1. **establish transport**  
+1. establish transport  
    implement `FabricTransport` for tb and for remote tcp+tls (your os apis, `tokio`, etc.).
 
-2. **tls / identity**  
-   terminate **mtls** (or equivalent) *before* or *alongside* frame decoding. map the authenticated peer to your internal **peer id** used in `HELLO`.
+2. tls / identity  
+   terminate mtls (or equivalent) before or alongside frame decoding. map the authenticated peer to your internal peer id used in `HELLO`.
 
-3. **handshake**  
+3. handshake  
    drive `SessionPhase` (or your own state machine): `HELLO` → `NEGOTIATE` → optional `LINK_PROBE` → data plane.
 
-4. **per-path flow control**  
-   maintain separate **credit windows** for tb vs. remote so a slow remote link does not throttle the tb queue (see plan and `flow_control`).
+4. per-path flow control  
+   maintain separate credit windows for tb vs. remote so a slow remote link does not throttle the tb queue (see plan and `flow_control`).
 
-5. **routing**  
-   feed measured metrics into `HysteresisState::tick`, build `EffectivePaths`, then call `select_path` or `select_path_with_reason` and set `header.selected_path` + emit **`PATH_SWITCH_NOTICE`** when the path changes.
+5. routing  
+   feed measured metrics into `HysteresisState::tick`, build `EffectivePaths`, then call `select_path` or `select_path_with_reason` and set `header.selected_path` + emit `PATH_SWITCH_NOTICE` when the path changes.
 
-6. **retries**  
-   use `PathAwareRetry` + `path_for_retry` to match the intended **same-path then alternate-path** retry policy.
+6. retries  
+   use `PathAwareRetry` + `path_for_retry` to match the intended same-path then alternate-path retry policy.
 
 ---
 
 ## security
 
-the protocol bytes alone **do not authenticate** peers. production deployments should enforce:
+the protocol bytes alone do not authenticate peers. production deployments should enforce:
 
-- **mtls** (or strong token-based mutual auth on every connection).
-- **peer identity binding** (certificate / device identity), especially on direct-cable topologies.
-- **replay protection** using `seq` / nonces as described in your deployment spec.
-- **rate limits** and **authorization** per model / tenant.
+- mtls (or strong token-based mutual auth on every connection).
+- peer identity binding (certificate / device identity), especially on direct-cable topologies.
+- replay protection using `seq` / nonces as described in your deployment spec.
+- rate limits and authorization per model / tenant.
 
-use `SecurityChecklist::production_ready()` as a **reminder gate** in your startup or config validation.
+use `SecurityChecklist::production_ready()` as a reminder gate in your startup or config validation.
 
 ---
 
 ## observability (grafana / prometheus)
 
-expose **prometheus metrics** from your binary (counters by `msg_type`, `path`, `error_code`; histograms for latency; gauges for credits). grafana then uses prometheus as a datasource.
+expose prometheus metrics from your binary (counters by `msg_type`, `path`, `error_code`; histograms for latency; gauges for credits). grafana then uses prometheus as a datasource.
 
-a concrete metric catalog and example promql live in **`docs/06_GRAFANA_PROMETHEUS.md`**.
+a concrete metric catalog and example promql live in `docs/06_GRAFANA_PROMETHEUS.md`.
 
 ---
 
@@ -210,27 +210,27 @@ a concrete metric catalog and example promql live in **`docs/06_GRAFANA_PROMETHE
 | `05_TEST_COMPLIANCE_AND_ROLLOUT.md` | tests, fuzzing notes, shadow / canary rollout |
 | `06_GRAFANA_PROMETHEUS.md` | grafana + prometheus monitoring |
 
-*(some design docs may be written in german; the readme and api are english-oriented for wider reuse.)*
+(some design docs may be written in german; the readme and api are english-oriented for wider reuse.)
 
 ---
 
 ## compatibility and versioning
 
-- **`FrameHeaderV1.version`**: must be `1` for this crate’s encoder/decoder.
-- **unknown `msgType`:** receivers should `NACK` with `ERR_UNSUPPORTED_FEATURE` or drop per policy.
-- **field growth:** prefer new message types or tlv-style payload extensions; keep the 32-byte header stable for v1 parsers.
+- `FrameHeaderV1.version`: must be `1` for this crate’s encoder/decoder.
+- unknown `msgType`: receivers should `NACK` with `ERR_UNSUPPORTED_FEATURE` or drop per policy.
+- field growth: prefer new message types or tlv-style payload extensions; keep the 32-byte header stable for v1 parsers.
 
 ---
 
 ## ci
 
-github actions runs `cargo test --all-targets` on push and pull requests to **`main`** and **`master`**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+github actions runs `cargo test --all-targets` on push and pull requests to `main` and `master`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ---
 
 ## license
 
-dual-licensed under **mit or apache-2.0**, at your option, as stated in `Cargo.toml` (`SPDX-License-Identifier: MIT OR Apache-2.0`). full license texts: [mit](https://opensource.org/licenses/mit) · [apache-2.0](https://www.apache.org/licenses/license-2.0).
+dual-licensed under mit or apache-2.0, at your option, as stated in `Cargo.toml` (`SPDX-License-Identifier: MIT OR Apache-2.0`). full license texts: [mit](https://opensource.org/licenses/mit) · [apache-2.0](https://www.apache.org/licenses/license-2.0).
 
 ---
 
