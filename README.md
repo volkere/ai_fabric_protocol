@@ -1,4 +1,6 @@
-# `ki-fabric-protocol`
+# AI fabric protocol
+
+**Rust crate:** `ki-fabric-protocol` (package/import name; GitHub repo: [`ai_fabric_protocol`](https://github.com/volkere/ai_fabric_protocol)).
 
 **Reference implementation (Rust)** of a **version 1 wire protocol** for a small **AI fabric** cluster: a **Thunderbolt 4/5 mesh** as the primary low-latency path, with **optional remote peers** over **TCP/TLS**. The design targets **exo** and **knut** runtimes sharing the same semantics while using **pluggable transports**.
 
@@ -70,7 +72,7 @@
                     └──────────────┬────────────────────┘
                                    │
                     ┌──────────────▼────────────────────┐
-                    │      ki-fabric-protocol           │
+                    │   AI fabric protocol (core)     │
                     │  decode_frame → handler           │
                     │  path_policy / flow_control       │
                     └──────────────┬────────────────────┘
