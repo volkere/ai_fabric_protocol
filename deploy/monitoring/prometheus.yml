@@ -1,0 +1,53 @@
+# minimal prometheus scrape config for the ai fabric protocol
+# usage:
+#   prometheus --config.file=./deploy/monitoring/prometheus.yml
+#
+# adjust the targets below to match your node exporters of the
+# ai fabric protocol (the /metrics endpoint you expose from exo/knut
+# after decoding frames).
+
+global:
+  scrape_interval: 10s
+  scrape_timeout: 5s
+  external_labels:
+    monitor: ai-fabric
+
+scrape_configs:
+  # prometheus' own metrics (useful for meta-monitoring)
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # ai fabric protocol nodes — one static target per node
+  # label "path_class" is applied at scrape time so you can filter
+  # tb_local vs remote_tcp links from node-level metrics.
+  - job_name: "ai-fabric-protocol"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "127.0.0.1:9100"   # local dev node
+        labels:
+          node: "dev-local"
+          peer_class: "tb_only"
+      # - targets: ["10.0.0.11:9100"]
+      #   labels:
+      #     node: "node-a"
+      #     peer_class: "hybrid"
+      # - targets: ["10.0.0.12:9100"]
+      #   labels:
+      #     node: "node-b"
+      #     peer_class: "remote_only"
+
+  # optional: file-based service discovery for dynamic fleets
+  # - job_name: "ai-fabric-protocol-file-sd"
+  #   file_sd_configs:
+  #     - files: ["./deploy/monitoring/targets/*.yml"]
+  #       refresh_interval: 30s
+
+# optional alerting wiring (fill in when alertmanager is deployed)
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ["127.0.0.1:9093"]
+# rule_files:
+#   - "alerts.yml"
