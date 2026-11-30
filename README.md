@@ -68,6 +68,8 @@ reference implementation (rust) of a version 1 wire protocol for a small ai fabr
 
 ## architecture
 
+![architecture: application, protocol core, thunderbolt, uds, remote tcp](docs/architecture.jpg)
+
 ```text
                     ┌─────────────────────────────────────┐
                     │           Application               │
