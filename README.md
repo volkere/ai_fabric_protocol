@@ -20,12 +20,13 @@ reference implementation (rust) of a version 1 wire protocol for a small ai fabr
 5. [crate layout](#crate-layout)  
 6. [quick start](#quick-start)  
 7. [integration guide](#integration-guide)  
-8. [security](#security)  
-9. [observability (grafana / prometheus)](#observability-grafana--prometheus)  
-10. [documentation in `docs/`](#documentation-in-docs)  
-11. [compatibility and versioning](#compatibility-and-versioning)  
-12. [ci](#ci)  
-13. [license](#license)
+8. [foundation models](#foundation-models)  
+9. [security](#security)  
+10. [observability (grafana / prometheus)](#observability-grafana--prometheus)  
+11. [documentation in `docs/`](#documentation-in-docs)  
+12. [compatibility and versioning](#compatibility-and-versioning)  
+13. [ci](#ci)  
+14. [license](#license)
 
 ---
 
@@ -168,6 +169,29 @@ concrete wiring for exo and knut, including the separate adapter binary, lives i
 
 ---
 
+## foundation models
+
+apple’s foundation models framework is the swift api an app calls. the app talks to a `LanguageModelSession`. behind that session sits the on-device system model, private cloud compute, a local mlx model, or a custom provider. this crate is the rust library for the frames between macs. the german note with the same boundary lives in `docs/07_FOUNDATION_MODELS.md`.
+
+guided generation, tool calling, and token streaming stay in foundation models. a type conforms to `LanguageModel` (capabilities and configuration). a `LanguageModelExecutor` implements `prewarm` and `respond`. `MLXLanguageModel` from `MLXFoundationModels` already does this for one mlx model on the local machine. the same executor is where a cluster joins: it calls the rust adapter from `docs/04_ADAPTERS_EXO_KNUT.md`.
+
+`SystemLanguageModel.default` runs on one apple-intelligence device. private cloud compute is apple’s own remote path and stays independent of `SelectedPath::RemoteTcp`.
+
+the executor uses this crate like this:
+
+1. `prewarm`  
+   mtls is already done. then `HELLO` → `NEGOTIATE` → optional `LINK_PROBE` (`SessionPhase`, see `docs/02_PROTOCOL_SEMANTICS.md`).
+
+2. `respond`  
+   translate the session transcript into payloads, `encode_frame`, send through `DualPathTransport`. tokens return as `SEND` / `SEND_PART` and stream back into the session.
+
+3. path choice  
+   short answers and token streams use `WorkloadClass::Interactive` and `WorkloadClass::Streaming` (default `TbLocal`). weights and large transfers use `WorkloadClass::Batch` and `WorkloadClass::Replication` (default `RemoteTcp`). keep credit windows separate per path.
+
+mlx keeps computing on each mac. the protocol moves the request and the tokens between nodes. exo or knut still implement `FabricTransport` on the link. the provider is a swift package next to that adapter. this repository does not contain it. `RuntimeId` stays a log marker. the thunderbolt driver stays in the integration layer (`docs/01_SLO_AND_SCOPE.md`).
+
+---
+
 ## security
 
 the protocol bytes alone do not authenticate peers. production deployments should enforce:
@@ -199,6 +223,7 @@ a concrete metric catalog and example promql live in `docs/06_GRAFANA_PROMETHEUS
 | `04_ADAPTERS_EXO_KNUT.md` | adapter responsibilities, einbindungsschritte, `FabricLinkManager` notes |
 | `05_TEST_COMPLIANCE_AND_ROLLOUT.md` | tests, fuzzing notes, shadow / canary rollout |
 | `06_GRAFANA_PROMETHEUS.md` | grafana + prometheus monitoring |
+| `07_FOUNDATION_MODELS.md` | foundation models session, executor, path mapping |
 
 (some design docs may be written in german; the readme and api are english-oriented for wider reuse.)
 
