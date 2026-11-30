@@ -21,12 +21,13 @@ reference implementation (rust) of a version 1 wire protocol for a small ai fabr
 6. [quick start](#quick-start)  
 7. [integration guide](#integration-guide)  
 8. [foundation models](#foundation-models)  
-9. [security](#security)  
-10. [observability (grafana / prometheus)](#observability-grafana--prometheus)  
-11. [documentation in `docs/`](#documentation-in-docs)  
-12. [compatibility and versioning](#compatibility-and-versioning)  
-13. [ci](#ci)  
-14. [license](#license)
+9. [mcp server](#mcp-server)  
+10. [security](#security)  
+11. [observability (grafana / prometheus)](#observability-grafana--prometheus)  
+12. [documentation in `docs/`](#documentation-in-docs)  
+13. [compatibility and versioning](#compatibility-and-versioning)  
+14. [ci](#ci)  
+15. [license](#license)
 
 ---
 
@@ -192,6 +193,24 @@ mlx keeps computing on each mac. the protocol moves the request and the tokens b
 
 ---
 
+## mcp server
+
+an mcp server speaks json-rpc (tools, resources, prompts) on its own channel, usually stdio or http on the local machine. it sits beside the fabric. it does not replace `FabricTransport`. this crate stays on headers, path selection, and frames. a json-rpc message is payload inside `SEND` / `SEND_PART` when it has to reach another node. the german note with the same boundary lives in `docs/08_MCP_SERVER.md`.
+
+two places share one translation:
+
+1. server in front of the cluster  
+   a host such as cursor calls tools (inference, path status) without a `LanguageModelSession`. this process is the client of the rust adapter in `docs/04_ADAPTERS_EXO_KNUT.md`. it runs `HELLO` / `NEGOTIATE`, encodes with `encode_frame`, and streams tokens from `SEND` back into the mcp tool result. foundation models stays the api for the swift app (`docs/07_FOUNDATION_MODELS.md`).
+
+2. server as a model tool  
+   while `respond` asks for a tool, the executor calls an mcp server. on the same mac the call stays local. on another node the executor packs the json-rpc message into a frame. `WorkloadClass::Interactive` defaults to `TbLocal`. the reply returns as `SEND` and becomes the tool result of the session. the peer process speaks mcp only locally. the thunderbolt link sees fabric frames only.
+
+nothing in the crate changes. there is no mcp message type next to `MsgType`. tool calls are payload bytes. `IdempotencyCache` keeps a repeated `SEND` from running the same tool twice. large resource bodies use `WorkloadClass::Batch` and therefore `RemoteTcp`. credit windows stay separate per path.
+
+mtls and the peer id stay in place before the first frame. an mcp server on a peer starts after that link exists. it does not open thunderbolt itself. the process lives next to the adapter, the same way the swift provider does. this repository does not contain it. `RuntimeId` stays a log marker.
+
+---
+
 ## security
 
 the protocol bytes alone do not authenticate peers. production deployments should enforce:
@@ -224,6 +243,7 @@ a concrete metric catalog and example promql live in `docs/06_GRAFANA_PROMETHEUS
 | `05_TEST_COMPLIANCE_AND_ROLLOUT.md` | tests, fuzzing notes, shadow / canary rollout |
 | `06_GRAFANA_PROMETHEUS.md` | grafana + prometheus monitoring |
 | `07_FOUNDATION_MODELS.md` | foundation models session, executor, path mapping |
+| `08_MCP_SERVER.md` | mcp server beside the adapter, json-rpc as frame payload |
 
 (some design docs may be written in german; the readme and api are english-oriented for wider reuse.)
 
