@@ -3,28 +3,30 @@
 ## automatisierte tests (rust)
 
 ```bash
-cd ki-fabric-protocol
-cargo test
+cargo test --all-targets
+cargo run --example loopback
 ```
 
 abdeckung in diesem crate:
 
-- header: crc, version, `header_len`
+- header: crc, version, `header_len`, strikte v1-prüfung (`validate_v1`)
 - hello / negotiate roundtrip
-- wire-frame länge vs. `payload_len`
+- wire-frame länge vs. `payload_len`, `total_len` unter headergröße, überlauf von `payload_len`
+- `FrameReader`: teil-lesungen, mehrere frames pro stück, obergrenze vor eintreffen der payload
 - pathselector + `path_policy`-konsistenz
 - hysterese überlast-streak
 - stream-pfad-wechsel-limiter
-- session `seq` / idempotency-cache
+- session `seq` inkl. überlauf, `close_stream`, idempotency-cache mit fifo-verdrängung
+- referenz-adapter (`examples/loopback.rs`) end-to-end über speicher-kanal und tcp
 
 ## golden frames
 
 - erweiterbar unter `tests/golden/` (optional): gespeicherte hex-dumps von referenz-frames für parser-regression.
 
-## fuzzing (optional)
+## robustheit und fuzzing
 
-- ziel: `decode_frame` + `FrameHeaderV1::decode` mit zufälligen bytes.
-- tooling: `cargo fuzz` mit eigenem `fuzz_targets/` (nicht im minimal-crate enthalten — lokal hinzufügen).
+- `tests/robustness.rs` läuft auf stable in jeder ci: zufällige und mutierte bytes durch alle decoder und den `FrameReader`, deterministisch über einen festen seed. jeder panic lässt den test fehlschlagen.
+- ein abdeckungsgesteuertes ziel mit `cargo fuzz` (nightly) bleibt optional und ist nicht im repository.
 
 ## lasttests (betrieb)
 
@@ -39,4 +41,5 @@ abdeckung in diesem crate:
 
 ## ci (github actions)
 
-- workflow-datei im repo-root: `.github/workflows/ki-fabric-protocol.yml` (nur bei änderungen unter `ki-fabric-protocol/`).
+- workflow-datei: `.github/workflows/ci.yml`, bei push und pull requests auf `main` / `master`.
+- schritte: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, `cargo run --example loopback`.

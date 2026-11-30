@@ -12,15 +12,18 @@ logs (optional): **loki** + grafana; traces: **tempo** + grafana — hier fokus 
 
 metriken werden **nach dem dekodieren** von `FrameHeaderV1` / nach policy-entscheidungen gesetzt (nicht zwingend pro raw-byte).
 
+die namen sind im crate als konstanten festgelegt (`ki_fabric_protocol::metrics`) und stimmen mit `deploy/monitoring/prometheus.yml` und `deploy/monitoring/alerts.yml` überein. label-werte liefern `metrics::msg_type_label`, `path_label`, `error_code_label`, `selection_reason_label` und `workload_class_label`.
+
 ### zähler (counters, monoton steigend)
 
 | metrik | labels (beispiel) | bedeutung |
 |--------|-------------------|-----------|
-| `fabric_frames_total` | `msg_type`, `path` | empfangene/verarbeitete frames |
-| `fabric_bytes_total` | `direction`, `path` | payload-bytes send/recv |
-| `fabric_nack_total` | `error_code`, `path` | nacks nach fehlercode |
-| `fabric_path_switch_total` | `reason` | pfadwechsel (`SelectionReason` / path_switch) |
-| `fabric_retry_total` | `attempt`, `path` | retries (gleicher pfad vs. wechsel) |
+| `ai_fabric_frames_total` | `msg_type`, `path` | empfangene/verarbeitete frames |
+| `ai_fabric_bytes_total` | `direction`, `path` | payload-bytes `tx`/`rx` |
+| `ai_fabric_nack_total` | `error_code`, `path` | nacks nach fehlercode (`ERR_AUTH_FAILED`, …) |
+| `ai_fabric_path_switch_total` | `reason` | pfadwechsel (`SelectionReason`) |
+| `ai_fabric_retry_total` | `attempt`, `path` | retries (gleicher pfad vs. wechsel) |
+| `ai_fabric_duplicate_send_total` | `path` | `SEND` mit bereits gesehenem idempotency-key |
 
 `path`: `tb_local` | `remote_tcp` (entspricht `selectedPath`).
 
@@ -28,34 +31,35 @@ metriken werden **nach dem dekodieren** von `FrameHeaderV1` / nach policy-entsch
 
 | metrik | labels | bedeutung |
 |--------|--------|-----------|
-| `fabric_credits_bytes` | `stream_id`, `peer` | aktuelles sende-fenster (aus credit_update) |
-| `fabric_inflight_streams` | `peer` | aktive streams |
-| `fabric_tb_p95_queue_delay_ms` | `peer` | tb-metrik (heartbeat/agent) |
-| `fabric_remote_p99_rtt_ms` | `peer` | remote-metrik |
+| `ai_fabric_credits_remaining` | `peer` | aktuelles sende-fenster (aus credit_update) |
+| `ai_fabric_inflight_streams` | `peer` | aktive streams |
+| `ai_fabric_tb_p95_queue_delay_ms` | `peer` | tb-metrik (heartbeat/agent) |
 
 ### histogramme (latenz)
 
-| metrik | buckets | bedeutung |
-|--------|---------|-----------|
-| `fabric_request_duration_seconds` | `le` | end-to-end pro request/stream (workload-sinnvoll) |
-| `fabric_frame_process_seconds` | `msg_type` | parser/handler-zeit (optional) |
+| metrik | labels | bedeutung |
+|--------|--------|-----------|
+| `ai_fabric_remote_rtt_ms` | `peer`, `le` | remote-rtt; alerts nutzen p99 über `histogram_quantile` |
+| `ai_fabric_stream_latency_ms` | `workload_class`, `le` | end-to-end pro request/stream |
 
 histogramme ermöglichen in grafana **heatmaps** und **p95/p99** über `histogram_quantile`.
+
+`examples/loopback.rs` zeigt die zähler im textformat: `cargo run --example loopback -- --serve-metrics` liefert `/metrics` auf `127.0.0.1:9100`, dem ziel der scrape-config in `deploy/monitoring/`.
 
 ---
 
 ## 2) prometheus: scrape-konfiguration (skizze)
 
-jeder prozess, der das protokoll spricht, exponiert z. b. `http://<host>:9090/metrics` (port frei wählen).
+jeder prozess, der das protokoll spricht, exponiert `/metrics`; `deploy/monitoring/prometheus.yml` erwartet port `9100`.
 
 ```yaml
 scrape_configs:
-  - job_name: ki-fabric
+  - job_name: ai-fabric-protocol
     scrape_interval: 15s
     static_configs:
       - targets:
-          - fabric-node-1:9090
-          - fabric-node-2:9090
+          - fabric-node-1:9100
+          - fabric-node-2:9100
 ```
 
 bei kubernetes: `PodMonitor` / `ServiceMonitor` (operator) statt `static_configs`.
@@ -64,18 +68,18 @@ bei kubernetes: `PodMonitor` / `ServiceMonitor` (operator) statt `static_configs
 
 ## 3) grafana: typische panels
 
-1. **zeitreihe:** `rate(fabric_frames_total[5m])` nach `msg_type`, `path`.
-2. **stat / gauge:** aktuelle `fabric_credits_bytes` (backpressure sichtbar).
-3. **tabelle:** top `error_code` aus `rate(fabric_nack_total[1h])`.
-4. **heatmap:** latenz aus `fabric_request_duration_seconds_bucket`.
-5. **zeitreihe:** `rate(fabric_path_switch_total[5m])` nach `reason` — policy-stabilität.
+1. **zeitreihe:** `rate(ai_fabric_frames_total[5m])` nach `msg_type`, `path`.
+2. **stat / gauge:** aktuelle `ai_fabric_credits_remaining` (backpressure sichtbar).
+3. **tabelle:** top `error_code` aus `rate(ai_fabric_nack_total[1h])`.
+4. **heatmap:** latenz aus `ai_fabric_stream_latency_ms_bucket`.
+5. **zeitreihe:** `rate(ai_fabric_path_switch_total[5m])` nach `reason` — policy-stabilität.
 
 ### beispiel promql (p99 latenz, 5-min-fenster)
 
 ```promql
 histogram_quantile(
   0.99,
-  sum(rate(fabric_request_duration_seconds_bucket[5m])) by (le)
+  sum(rate(ai_fabric_stream_latency_ms_bucket[5m])) by (le)
 )
 ```
 
@@ -83,7 +87,7 @@ histogram_quantile(
 
 ```yaml
 alert: FabricPathFlapping
-expr: rate(fabric_path_switch_total[5m]) > 0.5
+expr: rate(ai_fabric_path_switch_total[5m]) > 0.5
 for: 10m
 labels:
   severity: warning

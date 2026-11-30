@@ -57,12 +57,13 @@ reference implementation (rust) of a version 1 wire protocol for a small ai fabr
 | layer | responsibility |
 |--------|----------------|
 | constants | `MsgType`, `WorkloadClass`, `SelectedPath`, `PeerClass`, `ErrorCode`, header flags |
-| frame | fixed 32-byte le header with crc32 over the first 28 bytes; minimal hello, negotiate, send idempotency prefix |
-| wire | length-prefixed frames: `u32 total_len` + header + payload, with consistency checks |
+| frame | fixed 32-byte le header with crc32 over the first 28 bytes; `validate_v1` for strict enum / `reserved` checks; minimal hello, negotiate, send idempotency prefix |
+| wire | length-prefixed frames: `u32 total_len` + header + payload, with consistency checks; `FrameReader` reassembles frames from partial stream reads |
 | path selection | `select_path` + hysteresis from window metrics; `select_path_with_reason` for observability |
 | flow control | `CreditWindow` encoding; adaptive batching heuristic |
-| reliability | `InboundStreamState` (`seq > last_acked`); `IdempotencyCache`; `PathAwareRetry` |
+| reliability | `InboundStreamState` (serial-number `seq` comparison, `close_stream`); `IdempotencyCache` (fifo eviction of the oldest key); `PathAwareRetry` |
 | adapters | `FabricTransport` trait + `DualPathTransport` multiplexer |
+| metrics | prometheus metric names and label values shared with `deploy/monitoring/` |
 | security | `SecurityChecklist` for production gates (mtls, binding, replay window, etc.) |
 | semantics | `SessionPhase` handshake sketch; `feature_bits` for capability flags |
 
@@ -84,7 +85,7 @@ path selection chooses between `tbLocal` and `remoteTcp` based on `WorkloadClass
 2. header: 32 bytes — see `FrameHeaderV1` in `src/frame.rs` (fields: `version`, `msgType`, `flags`, `streamId`, `seq`, `ackSeq`, `workloadClass`, `selectedPath`, `errorCode`, `payloadLen`, `headerCrc32`, …).
 3. payload: `payload_len` bytes; interpretation depends on `msgType`.
 
-`encode_frame` / `decode_frame` enforce agreement between `total_len` and `header.payload_len`. see `docs/03_WIRE_FORMAT_AND_COMPAT.md` for compatibility rules.
+`encode_frame` / `decode_frame` enforce agreement between `total_len` and `header.payload_len` and reject a `total_len` smaller than the header. on a byte stream, feed `recv` chunks into `FrameReader`; it checks `total_len` against the negotiated maximum before the payload arrives. `FrameHeaderV1::validate_v1` rejects unknown enum values and non-zero `reserved`, and maps each case to the `ErrorCode` for the `NACK`. see `docs/03_WIRE_FORMAT_AND_COMPAT.md` for compatibility rules.
 
 ---
 
@@ -101,6 +102,7 @@ path selection chooses between `tbLocal` and `remoteTcp` based on `WorkloadClass
 | `retry` | retry attempt ordering vs. path |
 | `session` | ack progression + idempotency cache |
 | `adapter` | transport abstraction |
+| `metrics` | prometheus names (`ai_fabric_*`) and label helpers |
 | `security` | production checklist struct |
 | `semantic` | handshake phase helper + feature bits |
 
@@ -122,6 +124,17 @@ cd ai_fabric_protocol
 cargo test
 ```
 
+### reference adapter
+
+`examples/loopback.rs` runs two nodes in one process. the thunderbolt path is an in-memory channel, the remote path is real tcp on `127.0.0.1` (no tls). it walks through `HELLO` → `NEGOTIATE` → `SEND` / `ACK`, a retried `SEND` that the receiver recognises as a duplicate, and a switch to `remote_tcp` with `PATH_SWITCH_NOTICE` once the tb link turns unstable.
+
+```bash
+cargo run --example loopback
+cargo run --example loopback -- --serve-metrics   # keeps /metrics on 127.0.0.1:9100 for deploy/monitoring/
+```
+
+use it as the template for an exo or knut adapter: replace the two transports with the runtime’s links and keep the frame handling.
+
 ### use as a dependency
 
 in your `Cargo.toml` (path, git, or crates.io once published):
@@ -141,6 +154,9 @@ use ki_fabric_protocol::{
 
 // After reading bytes from your transport:
 let (header, payload) = decode_frame(&buffer, DEFAULT_MAX_TOTAL_FRAME)?;
+if let Err(e) = header.validate_v1() {
+    // send NACK with e.error_code(), then continue with the next frame
+}
 // ... dispatch on header.msg_type, update metrics, etc.
 ```
 
@@ -148,10 +164,10 @@ let (header, payload) = decode_frame(&buffer, DEFAULT_MAX_TOTAL_FRAME)?;
 
 ## integration guide
 
-concrete wiring for exo and knut, including the separate adapter binary, lives in `docs/04_ADAPTERS_EXO_KNUT.md`.
+concrete wiring for exo and knut, including the separate adapter binary, lives in `docs/04_ADAPTERS_EXO_KNUT.md`. the runnable template is `examples/loopback.rs`.
 
 1. establish transport  
-   implement `FabricTransport` for tb and for remote tcp+tls (your os apis, `tokio`, etc.).
+   implement `FabricTransport` for tb and for remote tcp+tls (your os apis, `tokio`, etc.). push every `recv` chunk into one `FrameReader` per path; close the connection when it returns an error.
 
 2. tls / identity  
    terminate mtls (or equivalent) before or alongside frame decoding. map the authenticated peer to your internal peer id used in `HELLO`.
@@ -259,7 +275,7 @@ a concrete metric catalog and example promql live in `docs/06_GRAFANA_PROMETHEUS
 
 ## ci
 
-github actions runs `cargo test --all-targets` on push and pull requests to `main` and `master`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+github actions runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, and `cargo run --example loopback` on push and pull requests to `main` and `master`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml). `tests/robustness.rs` feeds random and mutated bytes into every decoder and `FrameReader` and fails on any panic.
 
 ---
 
