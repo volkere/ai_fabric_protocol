@@ -146,6 +146,8 @@ let (header, payload) = decode_frame(&buffer, DEFAULT_MAX_TOTAL_FRAME)?;
 
 ## integration guide
 
+concrete wiring for exo and knut, including the separate adapter binary, lives in `docs/04_ADAPTERS_EXO_KNUT.md`.
+
 1. establish transport  
    implement `FabricTransport` for tb and for remote tcp+tls (your os apis, `tokio`, etc.).
 
@@ -194,7 +196,7 @@ a concrete metric catalog and example promql live in `docs/06_GRAFANA_PROMETHEUS
 | `01_SLO_AND_SCOPE.md` | slos, tb vs. remote, v1 non-goals |
 | `02_PROTOCOL_SEMANTICS.md` | message classes, handshake, delivery model |
 | `03_WIRE_FORMAT_AND_COMPAT.md` | framing, forward compatibility |
-| `04_ADAPTERS_EXO_KNUT.md` | adapter responsibilities, `FabricLinkManager` notes |
+| `04_ADAPTERS_EXO_KNUT.md` | adapter responsibilities, einbindungsschritte, `FabricLinkManager` notes |
 | `05_TEST_COMPLIANCE_AND_ROLLOUT.md` | tests, fuzzing notes, shadow / canary rollout |
 | `06_GRAFANA_PROMETHEUS.md` | grafana + prometheus monitoring |
 
