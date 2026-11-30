@@ -1,14 +1,14 @@
 //! Integration / Compliance-Szenarien (Plan §8 / §10.8).
 
 use ki_fabric_protocol::{
-    decode_frame, encode_frame, select_path, select_path_with_reason, CreditWindow, EffectivePaths,
+    encode_frame, select_path, select_path_with_reason, CreditWindow, EffectivePaths,
     FrameHeaderV1, HelloPayload, NegotiatePayload, PeerClass, WireError, WorkloadClass,
-    DEFAULT_MAX_TOTAL_FRAME, HEADER_LEN_V1, PROTOCOL_VERSION_V1,
+    HEADER_LEN_V1, PROTOCOL_VERSION_V1,
 };
 use ki_fabric_protocol::{MsgType, SelectedPath};
 
 fn send_header(stream: u32, seq: u32, payload_len: u32) -> FrameHeaderV1 {
-    let mut h = FrameHeaderV1 {
+    let h = FrameHeaderV1 {
         version: PROTOCOL_VERSION_V1,
         msg_type: MsgType::Send as u8,
         flags: 0,

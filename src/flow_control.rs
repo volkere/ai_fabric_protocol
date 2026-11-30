@@ -58,8 +58,7 @@ impl AdaptiveBatchState {
         if self.recent_p95_queue_ms > cfg.target_latency_ms * 2.0 {
             return cfg.min_batch_bytes;
         }
-        let scale = (self.queue_depth_bytes.min(cfg.max_batch_bytes))
-            .max(cfg.min_batch_bytes);
+        let scale = (self.queue_depth_bytes.min(cfg.max_batch_bytes)).max(cfg.min_batch_bytes);
         scale.min(cfg.max_batch_bytes)
     }
 }

@@ -53,7 +53,12 @@ pub struct HysteresisState {
 }
 
 impl HysteresisState {
-    pub fn tick(&mut self, cfg: &HysteresisConfig, tb: &TbWindowMetrics, remote: &RemoteWindowMetrics) {
+    pub fn tick(
+        &mut self,
+        cfg: &HysteresisConfig,
+        tb: &TbWindowMetrics,
+        remote: &RemoteWindowMetrics,
+    ) {
         if tb.p95_queue_delay_ms > cfg.tb_overload_threshold_ms {
             self.tb_overload_streak = self.tb_overload_streak.saturating_add(1);
         } else {

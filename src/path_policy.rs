@@ -1,7 +1,7 @@
 //! Hybrid-Routing: Entscheidungsmatrix + dokumentierbarer `SelectionReason` (Telemetrie / PATH_SWITCH_NOTICE).
 
 use crate::constants::{SelectedPath, WorkloadClass};
-use crate::path_selector::{default_path, select_path, EffectivePaths};
+use crate::path_selector::{default_path, EffectivePaths};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SelectionReason {
