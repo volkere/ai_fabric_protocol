@@ -70,22 +70,7 @@ reference implementation (rust) of a version 1 wire protocol for a small ai fabr
 
 ![architecture: application, protocol core, thunderbolt, uds, remote tcp](docs/architecture.jpg)
 
-```text
-                    ┌─────────────────────────────────────┐
-                    │           Application               │
-                    │  (exo / knut — your integration)   │
-                    └──────────────┬────────────────────┘
-                                   │
-                    ┌──────────────▼────────────────────┐
-                    │   AI fabric protocol (core)     │
-                    │  decode_frame → handler           │
-                    │  path_policy / flow_control       │
-                    └──────────────┬────────────────────┘
-              ┌────────────────────┼────────────────────┐
-              ▼                    ▼                    ▼
-      Thunderbolt path      UDS (same host)     Remote TCP+TLS
-      (FabricTransport)     (optional)          (FabricTransport)
-```
+
 
 path selection chooses between `tbLocal` and `remoteTcp` based on `WorkloadClass`, link availability, overload/unstable signals, and hysteresis (see `path_selector` and `path_policy`).
 
