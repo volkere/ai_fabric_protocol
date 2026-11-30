@@ -8,6 +8,7 @@ pub mod adapter;
 pub mod constants;
 pub mod flow_control;
 pub mod frame;
+pub mod metrics;
 pub mod path_policy;
 pub mod path_selector;
 pub mod retry;
@@ -22,9 +23,9 @@ pub use constants::{
 };
 pub use flow_control::{AdaptiveBatchConfig, AdaptiveBatchState, CreditWindow};
 pub use frame::{
-    FrameDecodeError, FrameHeaderV1, HelloPayload, NegotiatePayload, PayloadError,
-    SendIdempotencyPrefix, FRAME_HEADER_SIZE, HELLO_PAYLOAD_SIZE, NEGOTIATE_PAYLOAD_SIZE,
-    SEND_IDEMPOTENCY_KEY_LEN,
+    FrameDecodeError, FrameHeaderV1, HeaderValidationError, HelloPayload, NegotiatePayload,
+    PayloadError, SendIdempotencyPrefix, FRAME_HEADER_SIZE, HELLO_PAYLOAD_SIZE,
+    NEGOTIATE_PAYLOAD_SIZE, SEND_IDEMPOTENCY_KEY_LEN,
 };
 pub use path_policy::{select_path_with_reason, SelectionReason};
 pub use path_selector::{
@@ -35,4 +36,4 @@ pub use retry::{path_for_retry, PathAwareRetry, RetryAttempt};
 pub use security::SecurityChecklist;
 pub use semantic::{feature_bits, SessionPhase};
 pub use session::{IdempotencyCache, InboundStreamState};
-pub use wire::{decode_frame, encode_frame, WireError, DEFAULT_MAX_TOTAL_FRAME};
+pub use wire::{decode_frame, encode_frame, FrameReader, WireError, DEFAULT_MAX_TOTAL_FRAME};

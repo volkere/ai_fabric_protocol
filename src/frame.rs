@@ -110,6 +110,54 @@ impl FrameHeaderV1 {
         self.header_crc32 = crc32_over_header_prefix(&buf);
         self
     }
+
+    /// Strikte v1-Prüfung nach `decode`: bekannte Enum-Werte und `reserved == 0`.
+    ///
+    /// `decode` prüft nur Struktur (CRC, Version, Header-Länge), damit ein Empfänger einen Frame
+    /// mit unbekannten Werten noch mit `NACK` beantworten kann (`docs/03_WIRE_FORMAT_AND_COMPAT.md`).
+    pub fn validate_v1(&self) -> Result<(), HeaderValidationError> {
+        if MsgType::from_u8(self.msg_type).is_none() {
+            return Err(HeaderValidationError::UnknownMsgType(self.msg_type));
+        }
+        if WorkloadClass::from_u16(self.workload_class).is_none() {
+            return Err(HeaderValidationError::UnknownWorkloadClass(
+                self.workload_class,
+            ));
+        }
+        if SelectedPath::from_u16(self.selected_path).is_none() {
+            return Err(HeaderValidationError::UnknownSelectedPath(
+                self.selected_path,
+            ));
+        }
+        if ErrorCode::from_u16(self.error_code).is_none() {
+            return Err(HeaderValidationError::UnknownErrorCode(self.error_code));
+        }
+        if self.reserved != 0 {
+            return Err(HeaderValidationError::ReservedNonZero(self.reserved));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeaderValidationError {
+    UnknownMsgType(u8),
+    UnknownWorkloadClass(u16),
+    UnknownSelectedPath(u16),
+    UnknownErrorCode(u16),
+    ReservedNonZero(u16),
+}
+
+impl HeaderValidationError {
+    /// Fehlercode für den `NACK` an den Sender.
+    pub fn error_code(self) -> ErrorCode {
+        match self {
+            Self::UnknownMsgType(_) | Self::ReservedNonZero(_) => ErrorCode::UnsupportedFeature,
+            Self::UnknownWorkloadClass(_)
+            | Self::UnknownSelectedPath(_)
+            | Self::UnknownErrorCode(_) => ErrorCode::InvalidFrame,
+        }
+    }
 }
 
 fn crc32_over_header_prefix(buf: &[u8; FRAME_HEADER_SIZE]) -> u32 {
@@ -224,7 +272,7 @@ pub enum PayloadError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::constants::{ErrorCode, MsgType, PeerClass, SelectedPath, WorkloadClass, flags};
+    use crate::constants::{flags, ErrorCode, MsgType, PeerClass, SelectedPath, WorkloadClass};
 
     #[test]
     fn roundtrip_header() {
@@ -270,6 +318,45 @@ mod tests {
             FrameHeaderV1::decode(&enc),
             Err(FrameDecodeError::HeaderCrcMismatch { .. })
         ));
+    }
+
+    #[test]
+    fn validate_v1_accepts_default_and_rejects_unknown_values() {
+        assert_eq!(FrameHeaderV1::default().validate_v1(), Ok(()));
+
+        let unknown_msg = FrameHeaderV1 {
+            msg_type: 0x7F,
+            ..FrameHeaderV1::default()
+        };
+        let err = unknown_msg.validate_v1().unwrap_err();
+        assert_eq!(err, HeaderValidationError::UnknownMsgType(0x7F));
+        assert_eq!(err.error_code(), ErrorCode::UnsupportedFeature);
+
+        let reserved = FrameHeaderV1 {
+            reserved: 1,
+            ..FrameHeaderV1::default()
+        };
+        assert_eq!(
+            reserved.validate_v1(),
+            Err(HeaderValidationError::ReservedNonZero(1))
+        );
+
+        let bad_path = FrameHeaderV1 {
+            selected_path: 9,
+            ..FrameHeaderV1::default()
+        };
+        let err = bad_path.validate_v1().unwrap_err();
+        assert_eq!(err.error_code(), ErrorCode::InvalidFrame);
+    }
+
+    #[test]
+    fn decode_keeps_unknown_msg_type_for_nack() {
+        let h = FrameHeaderV1 {
+            msg_type: 0x7F,
+            ..FrameHeaderV1::default()
+        };
+        let dec = FrameHeaderV1::decode(&h.encode()).unwrap();
+        assert_eq!(dec.msg_type, 0x7F);
     }
 
     #[test]
