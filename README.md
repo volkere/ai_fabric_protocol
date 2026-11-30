@@ -34,6 +34,7 @@ reference implementation (rust) of a version 1 wire protocol for a small ai fabr
 ### goals (v1)
 
 - shared semantics for exo and knut: same header, message types, and path-selection rules.
+- extended tb5 protocol ethernet framework for apple based clustering 
 - low latency / high throughput on the tb path; robustness on the remote path.
 - hybrid routing: `workloadClass` drives defaults; health + hysteresis drive failovers.
 - at-least-once delivery with idempotency keys and per-stream sequence windows.
