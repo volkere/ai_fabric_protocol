@@ -68,6 +68,8 @@ bei kubernetes: `PodMonitor` / `ServiceMonitor` (operator) statt `static_configs
 
 ## 3) grafana: typische panels
 
+das fertige dashboard liegt in `deploy/monitoring/grafana/dashboards/ai-fabric-protocol.json` (uid `ai-fabric-protocol`, ordner „ki-fabric“). es enthält die panels unten, filtert nach `node` und `path` und zeichnet die schwellen aus `deploy/monitoring/alerts.yml` als linien ein. grafana lädt es beim start über `deploy/monitoring/grafana/provisioning/`; startbefehl und manueller import stehen in `deploy/monitoring/README.md`.
+
 1. **zeitreihe:** `rate(ai_fabric_frames_total[5m])` nach `msg_type`, `path`.
 2. **stat / gauge:** aktuelle `ai_fabric_credits_remaining` (backpressure sichtbar).
 3. **tabelle:** top `error_code` aus `rate(ai_fabric_nack_total[1h])`.
@@ -119,6 +121,6 @@ die referenz-typen (`SelectionReason`, `ErrorCode`, `MsgType`) im crate können 
 
 - [ ] `/metrics` pro node erreichbar (firewall)
 - [ ] prometheus scrape + retention
-- [ ] grafana datasource + ordner „ki-fabric“
-- [ ] dashboard importiert oder gebaut
+- [ ] grafana datasource + ordner „ki-fabric“ (per provisioning aus `deploy/monitoring/grafana/provisioning/`)
+- [ ] dashboard `ai-fabric-protocol` geladen (provisioning oder import der json-datei)
 - [ ] alerts an eure slo-schwellen (plan: tb/remote-trigger) gekoppelt

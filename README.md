@@ -246,6 +246,8 @@ expose prometheus metrics from your binary (counters by `msg_type`, `path`, `err
 
 a concrete metric catalog and example promql live in `docs/06_GRAFANA_PROMETHEUS.md`.
 
+a ready-made dashboard ships in `deploy/monitoring/grafana/`: traffic, nacks, path switches, flow control and latency, with the same thresholds as `deploy/monitoring/alerts.yml`. grafana loads it together with the prometheus datasource at startup; the start command is in `deploy/monitoring/README.md`.
+
 ---
 
 ## documentation in `docs/`
